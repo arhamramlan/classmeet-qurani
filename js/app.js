@@ -6,9 +6,12 @@ import {
   joinRoomInDB,
   publishQuestionToDB,
   pressBuzzer,
+  submitPlayerAnswer,
   updateClassScore,
   endGameInDB
 } from "./game-logic.js";
+
+const SESSION_KEY = "classmeet_qurani_session";
 
 let state = {
   role: null,
@@ -20,8 +23,10 @@ let state = {
   currentRound: 0,
   juzAyahs: [],
   uniqueSurahs: [],
+  usedAyahNumbers: new Set(),
   currentAyah: null,
-  puzzleSelection: []
+  puzzleSelection: [],
+  projectorMode: false
 };
 
 let lastAudioUrl = "";
@@ -36,20 +41,43 @@ const views = {
   winner: document.getElementById("view-winner")
 };
 
+function saveSession() {
+  sessionStorage.setItem(
+    SESSION_KEY,
+    JSON.stringify({
+      role: state.role,
+      pin: state.pin,
+      className: state.className
+    })
+  );
+}
+
+function clearSession() {
+  sessionStorage.removeItem(SESSION_KEY);
+}
+
 function switchView(viewName) {
   Object.values(views).forEach((el) => el.classList.add("hidden"));
   views[viewName].classList.remove("hidden");
 
   const headerControls = document.getElementById("header-controls");
+  const btnProjector = document.getElementById("btn-toggle-projector");
+
   if (viewName === "login") {
     headerControls.classList.add("hidden");
+    btnProjector.classList.add("hidden");
   } else {
     headerControls.classList.remove("hidden");
     document.getElementById("display-pin").textContent = state.pin;
+    if (state.role === "host") {
+      btnProjector.classList.remove("hidden");
+    } else {
+      btnProjector.classList.add("hidden");
+    }
   }
 }
 
-function cleanupSession() {
+function cleanupListener() {
   if (unsubscribeRoom) {
     unsubscribeRoom();
     unsubscribeRoom = null;
@@ -58,11 +86,56 @@ function cleanupSession() {
     cancelAnimationFrame(confettiAnimId);
     confettiAnimId = null;
   }
-  const canvas = document.getElementById("confetti-canvas");
-  canvas.classList.add("hidden");
+  document.getElementById("confetti-canvas").classList.add("hidden");
   lastAudioUrl = "";
   lastRenderedKey = "";
 }
+
+// ==========================================
+// 0. AUTO-RESTORE SESI SAAT BROWSER REFRESH
+// ==========================================
+window.addEventListener("DOMContentLoaded", async () => {
+  const savedRaw = sessionStorage.getItem(SESSION_KEY);
+  if (!savedRaw) return;
+
+  try {
+    const saved = JSON.parse(savedRaw);
+    if (!saved.pin || !saved.role) return;
+
+    const roomSnap = await get(ref(db, `rooms/${saved.pin}`));
+    if (!roomSnap.exists()) {
+      clearSession();
+      return;
+    }
+
+    const roomData = roomSnap.val();
+    state.role = saved.role;
+    state.pin = saved.pin;
+    state.className = saved.className || null;
+
+    if (saved.role === "host") {
+      state.mode = roomData.mode || "sambung_ayat";
+      state.juz = roomData.juz || 30;
+      state.maxRounds = roomData.maxRounds || 10;
+
+      document.getElementById("admin-switch-mode").value = state.mode;
+      document.getElementById("admin-switch-juz").value = state.juz;
+      document.getElementById("admin-switch-rounds").value = state.maxRounds;
+
+      await loadJuzIntoState(state.juz);
+      switchView("host");
+      listenRoomAsHost();
+    } else if (saved.role === "player" && saved.className) {
+      await joinRoomInDB(saved.pin, saved.className);
+      document.getElementById("player-class-badge").textContent = `Kelas ${saved.className}`;
+      switchView("player");
+      listenRoomAsPlayer();
+    }
+  } catch (err) {
+    console.error("Session restore error:", err);
+    clearSession();
+  }
+});
 
 // ==========================================
 // 1. SISTEM LOGIN TAB & SESI
@@ -86,7 +159,6 @@ tabAdmin.addEventListener("click", () => {
   formPlayer.classList.add("hidden");
 });
 
-// Login Peserta
 formPlayer.addEventListener("submit", async (e) => {
   e.preventDefault();
   const pin = document.getElementById("input-pin").value.trim();
@@ -104,10 +176,11 @@ formPlayer.addEventListener("submit", async (e) => {
       return;
     }
 
-    cleanupSession();
+    cleanupListener();
     state.role = "player";
     state.pin = pin;
     state.className = className;
+    saveSession();
 
     await joinRoomInDB(pin, className);
     document.getElementById("player-class-badge").textContent = `Kelas ${className}`;
@@ -115,11 +188,10 @@ formPlayer.addEventListener("submit", async (e) => {
     listenRoomAsPlayer();
   } catch (err) {
     console.error("Login Peserta Error:", err);
-    alert("Gagal terhubung ke database. Pastikan konfigurasi Firebase sudah benar.");
+    alert("Gagal terhubung ke database. Periksa konfigurasi Firebase Anda.");
   }
 });
 
-// Login Admin & Buat Room
 formAdmin.addEventListener("submit", async (e) => {
   e.preventDefault();
   const adminPass = document.getElementById("input-admin-pass").value.trim();
@@ -140,12 +212,14 @@ formAdmin.addEventListener("submit", async (e) => {
     const loaded = await loadJuzIntoState(juz);
     if (!loaded) return;
 
-    cleanupSession();
+    cleanupListener();
     state.role = "host";
     state.pin = generatePin();
     state.mode = mode;
     state.juz = Number(juz);
     state.maxRounds = Number(maxRounds);
+    state.usedAyahNumbers.clear();
+    saveSession();
 
     document.getElementById("admin-switch-mode").value = mode;
     document.getElementById("admin-switch-juz").value = juz;
@@ -175,15 +249,38 @@ async function loadJuzIntoState(juz) {
   return state.juzAyahs.length > 0;
 }
 
-// Tombol Keluar / Kembali ke Lobi
+// Tombol Keluar & Toggle Mode Proyektor
 document.getElementById("btn-logout").addEventListener("click", () => {
-  cleanupSession();
+  cleanupListener();
+  clearSession();
   switchView("login");
 });
 
 document.getElementById("btn-back-lobby").addEventListener("click", () => {
-  cleanupSession();
+  cleanupListener();
+  clearSession();
   switchView("login");
+});
+
+document.getElementById("btn-toggle-projector").addEventListener("click", () => {
+  state.projectorMode = !state.projectorMode;
+  const configPanel = document.getElementById("admin-config-panel");
+  const scoreHint = document.getElementById("admin-score-hint");
+  const btnToggle = document.getElementById("btn-toggle-projector");
+
+  if (state.projectorMode) {
+    configPanel.classList.add("hidden");
+    scoreHint.classList.add("hidden");
+    btnToggle.textContent = "⚙️ Mode Kontrol Admin";
+  } else {
+    configPanel.classList.remove("hidden");
+    scoreHint.classList.remove("hidden");
+    btnToggle.textContent = "🖥️ Mode Proyektor";
+  }
+  // Re-render leaderboard tanpa/dengan tombol +/-
+  get(ref(db, `rooms/${state.pin}/players`)).then((snap) => {
+    renderLeaderboard("admin-leaderboard-list", snap.val(), !state.projectorMode);
+  });
 });
 
 // ==========================================
@@ -194,8 +291,11 @@ document.getElementById("admin-switch-mode").addEventListener("change", async (e
   await update(ref(db, `rooms/${state.pin}`), {
     mode: state.mode,
     status: "waiting",
-    buzzerWinner: null
+    buzzerWinner: null,
+    currentQuestion: null
   });
+  document.getElementById("host-ayah-text").textContent = "Mode permainan diganti. Klik 'Soal Berikutnya'!";
+  document.getElementById("host-ayah-meta").textContent = "";
 });
 
 document.getElementById("admin-switch-juz").addEventListener("change", async (e) => {
@@ -208,10 +308,12 @@ document.getElementById("admin-switch-juz").addEventListener("change", async (e)
     const ok = await loadJuzIntoState(newJuz);
     if (ok) {
       state.juz = Number(newJuz);
+      state.usedAyahNumbers.clear();
       await update(ref(db, `rooms/${state.pin}`), {
         juz: state.juz,
         status: "waiting",
-        buzzerWinner: null
+        buzzerWinner: null,
+        currentQuestion: null
       });
     }
   } finally {
@@ -226,7 +328,7 @@ document.getElementById("admin-switch-rounds").addEventListener("change", async 
   await update(ref(db, `rooms/${state.pin}`), { maxRounds: state.maxRounds });
 });
 
-// Soal Berikutnya
+// Soal Berikutnya (Dengan Anti-Pengulangan Ayat)
 document.getElementById("btn-next-question").addEventListener("click", async () => {
   if (state.currentRound >= state.maxRounds) {
     const confirmEnd = confirm(`Batas ${state.maxRounds} soal sudah tercapai! Akhiri permainan dan tampilkan pemenang?`);
@@ -236,17 +338,28 @@ document.getElementById("btn-next-question").addEventListener("click", async () 
     return;
   }
 
-  if (state.juzAyahs.length === 0) {
-    alert("Daftar ayat kosong, silakan pilih Juz lain.");
-    return;
+  let availableAyahs = state.juzAyahs.filter((a) => !state.usedAyahNumbers.has(a.number));
+  if (availableAyahs.length === 0) {
+    state.usedAyahNumbers.clear();
+    availableAyahs = state.juzAyahs;
   }
 
-  const randomIndex = Math.floor(Math.random() * state.juzAyahs.length);
-  const selectedAyah = state.juzAyahs[randomIndex];
+  const randomIndex = Math.floor(Math.random() * availableAyahs.length);
+  const selectedAyah = availableAyahs[randomIndex];
+  state.usedAyahNumbers.add(selectedAyah.number);
   state.currentAyah = selectedAyah;
 
   const nextRound = state.currentRound + 1;
   await publishQuestionToDB(state.pin, selectedAyah, state.uniqueSurahs, state.mode, nextRound);
+});
+
+// Tombol Buka Kunci Jawaban di Layar Proyektor
+document.getElementById("btn-reveal-answer").addEventListener("click", async () => {
+  if (!state.currentAyah) return;
+  await update(ref(db, `rooms/${state.pin}`), {
+    status: "revealed",
+    buzzerWinner: null
+  });
 });
 
 document.getElementById("btn-reset-buzzer").addEventListener("click", async () => {
@@ -257,10 +370,7 @@ document.getElementById("btn-score-correct").addEventListener("click", async () 
   const winner = document.getElementById("winner-class-name").textContent;
   if (winner && winner !== "-") {
     await updateClassScore(state.pin, winner, 100);
-    if (state.currentAyah) {
-      document.getElementById("host-ayah-text").textContent = state.currentAyah.text;
-    }
-    await update(ref(db, `rooms/${state.pin}`), { buzzerWinner: null, status: "waiting" });
+    await update(ref(db, `rooms/${state.pin}`), { buzzerWinner: null, status: "revealed" });
   }
 });
 
@@ -308,12 +418,12 @@ function listenRoomAsHost() {
       const q = data.currentQuestion;
       state.currentAyah = q;
 
-      if (data.mode === "sambung_ayat") {
-        if (data.status === "playing") {
-          ayahTextEl.textContent = q.text.split(/\s+/).slice(0, 4).join(" ") + " ...";
-        } else {
-          ayahTextEl.textContent = q.text;
-        }
+      if (data.status === "revealed") {
+        // Tampilkan ayat penuh beserta nama surah dan nomor ayat sebagai kunci jawaban
+        ayahTextEl.textContent = q.text;
+        metaEl.textContent = `✅ Kunci Jawaban: QS. ${q.surahName} (${q.surahArabic}) : Ayat ${q.numberInSurah}`;
+      } else if (data.mode === "sambung_ayat") {
+        ayahTextEl.textContent = q.text.split(/\s+/).slice(0, 4).join(" ") + " ...";
         metaEl.textContent = `QS. ${q.surahName} : Ayat ${q.numberInSurah}`;
       } else if (data.mode === "tebak_surah") {
         ayahTextEl.textContent = q.text;
@@ -338,7 +448,7 @@ function listenRoomAsHost() {
       buzzerBox.classList.add("hidden");
     }
 
-    renderLeaderboard("admin-leaderboard-list", data.players, true);
+    renderLeaderboard("admin-leaderboard-list", data.players, !state.projectorMode);
   });
 }
 
@@ -356,13 +466,14 @@ document.getElementById("btn-submit-puzzle").addEventListener("click", async () 
 
   const userAnswer = state.puzzleSelection.map((item) => item.word).join(" ").trim();
   const correctAnswer = state.currentAyah.text.trim();
+  const isCorrect = userAnswer === correctAnswer;
   const statusMsg = document.getElementById("player-status-msg");
 
-  if (userAnswer === correctAnswer) {
-    statusMsg.textContent = "✅ MasyaAllah! Susunan ayat BENAR (+100 poin)";
-    await updateClassScore(state.pin, state.className, 100);
-  } else {
-    statusMsg.textContent = "❌ Kurang tepat! Menunggu soal berikutnya...";
+  const recorded = await submitPlayerAnswer(state.pin, state.className, isCorrect, 100);
+  if (recorded) {
+    statusMsg.textContent = isCorrect
+      ? "✅ MasyaAllah! Susunan ayat BENAR (+100 poin)"
+      : "❌ Kurang tepat! Menunggu soal berikutnya...";
   }
   document.getElementById("player-mode-puzzle").classList.add("hidden");
 });
@@ -397,6 +508,11 @@ function listenRoomAsPlayer() {
     boxMcq.classList.add("hidden");
     boxPuzzle.classList.add("hidden");
 
+    if (data.status === "revealed" && data.currentQuestion) {
+      statusMsg.textContent = `Kunci Jawaban: QS. ${data.currentQuestion.surahName} Ayat ${data.currentQuestion.numberInSurah}`;
+      return;
+    }
+
     if (data.status !== "playing" || !data.currentQuestion) {
       statusMsg.textContent = "Menunggu panitia memulai soal berikutnya...";
       return;
@@ -404,6 +520,7 @@ function listenRoomAsPlayer() {
 
     const q = data.currentQuestion;
     state.currentAyah = q;
+    const alreadyAnswered = Boolean(data.answeredBy?.[state.className]);
     const renderKey = `${data.mode}_${q.timestamp}`;
 
     if (data.mode === "sambung_ayat") {
@@ -421,6 +538,14 @@ function listenRoomAsPlayer() {
         statusMsg.textContent = "Perhatikan layar proyektor & tekan Buzzer secepatnya!";
       }
     } else if (data.mode === "tebak_surah") {
+      if (alreadyAnswered) {
+        const res = data.answeredBy[state.className];
+        statusMsg.textContent = res.isCorrect
+          ? "✅ Jawaban kalian BENAR (+100 poin)! Menunggu kelas lain..."
+          : "❌ Jawaban kalian kurang tepat. Menunggu ronde berikutnya...";
+        return;
+      }
+
       boxMcq.classList.remove("hidden");
       if (renderKey !== lastRenderedKey) {
         lastRenderedKey = renderKey;
@@ -433,17 +558,21 @@ function listenRoomAsPlayer() {
           btn.textContent = surahOption;
           btn.onclick = async () => {
             boxMcq.innerHTML = "";
-            if (surahOption === q.surahName) {
-              statusMsg.textContent = "✅ Jawaban Benar! (+100 poin)";
-              await updateClassScore(state.pin, state.className, 100);
-            } else {
-              statusMsg.textContent = `❌ Salah! Jawaban yang benar: ${q.surahName}`;
-            }
+            const isCorrect = surahOption === q.surahName;
+            await submitPlayerAnswer(state.pin, state.className, isCorrect, 100);
           };
           boxMcq.appendChild(btn);
         });
       }
     } else if (data.mode === "susun_ayat") {
+      if (alreadyAnswered) {
+        const res = data.answeredBy[state.className];
+        statusMsg.textContent = res.isCorrect
+          ? "✅ Susunan ayat BENAR (+100 poin)! Menunggu kelas lain..."
+          : "❌ Susunan ayat kurang tepat. Menunggu ronde berikutnya...";
+        return;
+      }
+
       boxPuzzle.classList.remove("hidden");
       if (renderKey !== lastRenderedKey) {
         lastRenderedKey = renderKey;
