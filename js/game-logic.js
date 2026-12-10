@@ -4,12 +4,14 @@ export function generatePin() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-export async function createRoomInDB(pin, juz, mode) {
+export async function createRoomInDB(pin, juz, mode, maxRounds) {
   const roomRef = ref(db, `rooms/${pin}`);
   await set(roomRef, {
     juz: Number(juz),
     mode: mode,
-    status: "waiting",
+    maxRounds: Number(maxRounds),
+    currentRound: 0,
+    status: "waiting", // 'waiting' | 'playing' | 'finished'
     currentQuestion: null,
     buzzerWinner: null,
     players: {},
@@ -21,7 +23,6 @@ export async function joinRoomInDB(pin, className) {
   const playerRef = ref(db, `rooms/${pin}/players/${className}`);
   const snapshot = await get(playerRef);
 
-  // Jika kelas sudah bergabung sebelumnya (misal HP ter-refresh), jangan reset skor
   if (!snapshot.exists()) {
     await set(playerRef, {
       className: className,
@@ -31,7 +32,7 @@ export async function joinRoomInDB(pin, className) {
   }
 }
 
-export async function publishQuestionToDB(pin, ayahObj, allSurahsInJuz, mode) {
+export async function publishQuestionToDB(pin, ayahObj, allSurahsInJuz, mode, nextRoundNumber) {
   let options = [];
   let shuffledWords = [];
 
@@ -48,6 +49,7 @@ export async function publishQuestionToDB(pin, ayahObj, allSurahsInJuz, mode) {
 
   await update(ref(db, `rooms/${pin}`), {
     status: "playing",
+    currentRound: nextRoundNumber,
     buzzerWinner: null,
     currentQuestion: {
       ...ayahObj,
@@ -72,5 +74,12 @@ export async function updateClassScore(pin, className, deltaPoints) {
   const scoreRef = ref(db, `rooms/${pin}/players/${className}/score`);
   await runTransaction(scoreRef, (currentScore) => {
     return (currentScore || 0) + deltaPoints;
+  });
+}
+
+export async function endGameInDB(pin) {
+  await update(ref(db, `rooms/${pin}`), {
+    status: "finished",
+    buzzerWinner: null
   });
 }
