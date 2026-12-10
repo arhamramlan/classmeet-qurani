@@ -20,7 +20,6 @@ export async function fetchJuzData(juzNumber) {
 
     return textAyahs.map((ayah, index) => {
       let cleanText = ayah.text;
-      // Hapus prefix Basmalah pada ayat ke-1 selain Al-Fatihah (surah 1) & At-Taubah (surah 9)
       if (ayah.numberInSurah === 1 && ayah.surah.number !== 1 && ayah.surah.number !== 9) {
         cleanText = cleanText.replace(BISMILLAH_PREFIX, "").trim();
       }
