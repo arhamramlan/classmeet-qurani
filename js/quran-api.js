@@ -20,9 +20,14 @@ export async function fetchJuzData(juzNumber) {
 
     return textAyahs.map((ayah, index) => {
       let cleanText = ayah.text;
+
+      // 1. Bersihkan prefix Basmalah pada ayat ke-1 selain Al-Fatihah (1) & At-Taubah (9)
       if (ayah.numberInSurah === 1 && ayah.surah.number !== 1 && ayah.surah.number !== 9) {
         cleanText = cleanText.replace(BISMILLAH_PREFIX, "").trim();
       }
+
+      // 2. Bersihkan karakter dekoratif mushaf (Rub' el Hizb ۞ dan Sajdah ۩) agar puzzle kata akurat
+      cleanText = cleanText.replace(/[۞۩]/g, "").replace(/\s+/g, " ").trim();
 
       return {
         number: ayah.number,
