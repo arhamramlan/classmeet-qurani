@@ -25,8 +25,9 @@ let state = {
 };
 
 let lastAudioUrl = "";
-let lastQuestionTimestamp = null;
-let confettiStarted = false;
+let lastRenderedKey = "";
+let unsubscribeRoom = null;
+let confettiAnimId = null;
 
 const views = {
   login: document.getElementById("view-login"),
@@ -46,6 +47,21 @@ function switchView(viewName) {
     headerControls.classList.remove("hidden");
     document.getElementById("display-pin").textContent = state.pin;
   }
+}
+
+function cleanupSession() {
+  if (unsubscribeRoom) {
+    unsubscribeRoom();
+    unsubscribeRoom = null;
+  }
+  if (confettiAnimId) {
+    cancelAnimationFrame(confettiAnimId);
+    confettiAnimId = null;
+  }
+  const canvas = document.getElementById("confetti-canvas");
+  canvas.classList.add("hidden");
+  lastAudioUrl = "";
+  lastRenderedKey = "";
 }
 
 // ==========================================
@@ -76,25 +92,31 @@ formPlayer.addEventListener("submit", async (e) => {
   const pin = document.getElementById("input-pin").value.trim();
   const className = document.getElementById("select-class").value;
 
-  if (pin.length !== 6) {
-    alert("Masukkan 6 digit PIN Room yang valid!");
+  if (!/^\d{6}$/.test(pin)) {
+    alert("Masukkan 6 digit angka PIN Room yang valid!");
     return;
   }
 
-  const roomSnap = await get(ref(db, `rooms/${pin}`));
-  if (!roomSnap.exists()) {
-    alert("Room tidak ditemukan! Periksa kembali PIN dari panitia.");
-    return;
+  try {
+    const roomSnap = await get(ref(db, `rooms/${pin}`));
+    if (!roomSnap.exists()) {
+      alert("Room tidak ditemukan! Periksa kembali PIN dari panitia.");
+      return;
+    }
+
+    cleanupSession();
+    state.role = "player";
+    state.pin = pin;
+    state.className = className;
+
+    await joinRoomInDB(pin, className);
+    document.getElementById("player-class-badge").textContent = `Kelas ${className}`;
+    switchView("player");
+    listenRoomAsPlayer();
+  } catch (err) {
+    console.error("Login Peserta Error:", err);
+    alert("Gagal terhubung ke database. Pastikan konfigurasi Firebase sudah benar.");
   }
-
-  state.role = "player";
-  state.pin = pin;
-  state.className = className;
-
-  await joinRoomInDB(pin, className);
-  document.getElementById("player-class-badge").textContent = `Kelas ${className}`;
-  switchView("player");
-  listenRoomAsPlayer();
 });
 
 // Login Admin & Buat Room
@@ -114,47 +136,54 @@ formAdmin.addEventListener("submit", async (e) => {
   btn.disabled = true;
   btn.textContent = "Memuat Ayat dari API...";
 
-  const loaded = await loadJuzIntoState(juz);
-  if (!loaded) {
+  try {
+    const loaded = await loadJuzIntoState(juz);
+    if (!loaded) return;
+
+    cleanupSession();
+    state.role = "host";
+    state.pin = generatePin();
+    state.mode = mode;
+    state.juz = Number(juz);
+    state.maxRounds = Number(maxRounds);
+
+    document.getElementById("admin-switch-mode").value = mode;
+    document.getElementById("admin-switch-juz").value = juz;
+    document.getElementById("admin-switch-rounds").value = maxRounds;
+
+    await createRoomInDB(state.pin, juz, mode, maxRounds);
+    switchView("host");
+    listenRoomAsHost();
+  } catch (err) {
+    console.error("Create Room Error:", err);
+    alert("Gagal membuat room. Periksa koneksi internet dan Firebase Rules Anda.");
+  } finally {
     btn.disabled = false;
     btn.textContent = "Buat Room & Masuk Dashboard";
-    return;
   }
-
-  state.role = "host";
-  state.pin = generatePin();
-  state.mode = mode;
-  state.juz = Number(juz);
-  state.maxRounds = Number(maxRounds);
-
-  // Sinkronkan dropdown pengaturan di dashboard admin
-  document.getElementById("admin-switch-mode").value = mode;
-  document.getElementById("admin-switch-juz").value = juz;
-  document.getElementById("admin-switch-rounds").value = maxRounds;
-
-  await createRoomInDB(state.pin, juz, mode, maxRounds);
-  switchView("host");
-  listenRoomAsHost();
 });
 
 async function loadJuzIntoState(juz) {
   const ayahs = await fetchJuzData(juz);
-  if (ayahs.length === 0) return false;
+  if (!ayahs || ayahs.length === 0) return false;
 
   state.juzAyahs = ayahs.filter((a) => {
     const len = a.text.split(/\s+/).length;
     return len >= 4 && len <= 16;
   });
   state.uniqueSurahs = [...new Set(ayahs.map((a) => a.surahName))];
-  return true;
+  return state.juzAyahs.length > 0;
 }
 
-// Tombol Keluar / Reset Sesi
+// Tombol Keluar / Kembali ke Lobi
 document.getElementById("btn-logout").addEventListener("click", () => {
-  location.reload();
+  cleanupSession();
+  switchView("login");
 });
+
 document.getElementById("btn-back-lobby").addEventListener("click", () => {
-  location.reload();
+  cleanupSession();
+  switchView("login");
 });
 
 // ==========================================
@@ -175,12 +204,21 @@ document.getElementById("admin-switch-juz").addEventListener("change", async (e)
   btnNext.disabled = true;
   btnNext.textContent = "Memuat Juz Baru...";
 
-  await loadJuzIntoState(newJuz);
-  state.juz = Number(newJuz);
-  await update(ref(db, `rooms/${state.pin}`), { juz: state.juz });
-
-  btnNext.disabled = false;
-  btnNext.textContent = "▶️ Soal Berikutnya";
+  try {
+    const ok = await loadJuzIntoState(newJuz);
+    if (ok) {
+      state.juz = Number(newJuz);
+      await update(ref(db, `rooms/${state.pin}`), {
+        juz: state.juz,
+        status: "waiting",
+        buzzerWinner: null
+      });
+    }
+  } finally {
+    btnNext.disabled = false;
+    btnNext.textContent =
+      state.currentRound >= state.maxRounds ? "🏁 Selesai & Lihat Pemenang" : "▶️ Soal Berikutnya";
+  }
 });
 
 document.getElementById("admin-switch-rounds").addEventListener("change", async (e) => {
@@ -188,13 +226,18 @@ document.getElementById("admin-switch-rounds").addEventListener("change", async 
   await update(ref(db, `rooms/${state.pin}`), { maxRounds: state.maxRounds });
 });
 
-// Soal Berikutnya (Dengan Cek Batas Ronde)
+// Soal Berikutnya
 document.getElementById("btn-next-question").addEventListener("click", async () => {
   if (state.currentRound >= state.maxRounds) {
     const confirmEnd = confirm(`Batas ${state.maxRounds} soal sudah tercapai! Akhiri permainan dan tampilkan pemenang?`);
     if (confirmEnd) {
       await endGameInDB(state.pin);
     }
+    return;
+  }
+
+  if (state.juzAyahs.length === 0) {
+    alert("Daftar ayat kosong, silakan pilih Juz lain.");
     return;
   }
 
@@ -229,7 +272,6 @@ document.getElementById("btn-score-wrong").addEventListener("click", async () =>
   }
 });
 
-// Tombol Akhiri Game Manual
 document.getElementById("btn-end-game").addEventListener("click", async () => {
   if (confirm("Yakin ingin mengakhiri pertandingan sekarang dan mengumumkan pemenang?")) {
     await endGameInDB(state.pin);
@@ -237,14 +279,13 @@ document.getElementById("btn-end-game").addEventListener("click", async () => {
 });
 
 function listenRoomAsHost() {
-  onValue(ref(db, `rooms/${state.pin}`), (snapshot) => {
+  unsubscribeRoom = onValue(ref(db, `rooms/${state.pin}`), (snapshot) => {
     const data = snapshot.val();
     if (!data) return;
 
     state.currentRound = data.currentRound || 0;
     state.maxRounds = data.maxRounds || 10;
 
-    // Cek jika game sudah selesai
     if (data.status === "finished") {
       showWinnerScreen(data.players);
       return;
@@ -254,17 +295,25 @@ function listenRoomAsHost() {
     document.getElementById("host-round-badge").textContent = `Ronde: ${state.currentRound} / ${state.maxRounds}`;
 
     const btnNext = document.getElementById("btn-next-question");
-    btnNext.textContent =
-      state.currentRound >= state.maxRounds ? "🏁 Selesai & Lihat Pemenang" : "▶️ Soal Berikutnya";
+    if (!btnNext.disabled) {
+      btnNext.textContent =
+        state.currentRound >= state.maxRounds ? "🏁 Selesai & Lihat Pemenang" : "▶️ Soal Berikutnya";
+    }
+
+    const ayahTextEl = document.getElementById("host-ayah-text");
+    const metaEl = document.getElementById("host-ayah-meta");
+    const audioEl = document.getElementById("murottal-player");
 
     if (data.currentQuestion && data.currentRound > 0) {
       const q = data.currentQuestion;
-      const ayahTextEl = document.getElementById("host-ayah-text");
-      const metaEl = document.getElementById("host-ayah-meta");
-      const audioEl = document.getElementById("murottal-player");
+      state.currentAyah = q;
 
-      if (data.mode === "sambung_ayat" && data.status === "playing") {
-        ayahTextEl.textContent = q.text.split(/\s+/).slice(0, 4).join(" ") + " ...";
+      if (data.mode === "sambung_ayat") {
+        if (data.status === "playing") {
+          ayahTextEl.textContent = q.text.split(/\s+/).slice(0, 4).join(" ") + " ...";
+        } else {
+          ayahTextEl.textContent = q.text;
+        }
         metaEl.textContent = `QS. ${q.surahName} : Ayat ${q.numberInSurah}`;
       } else if (data.mode === "tebak_surah") {
         ayahTextEl.textContent = q.text;
@@ -276,6 +325,7 @@ function listenRoomAsHost() {
 
       if (q.audioUrl && lastAudioUrl !== q.audioUrl) {
         lastAudioUrl = q.audioUrl;
+        audioEl.pause();
         audioEl.src = q.audioUrl;
       }
     }
@@ -318,7 +368,7 @@ document.getElementById("btn-submit-puzzle").addEventListener("click", async () 
 });
 
 function listenRoomAsPlayer() {
-  onValue(ref(db, `rooms/${state.pin}`), (snapshot) => {
+  unsubscribeRoom = onValue(ref(db, `rooms/${state.pin}`), (snapshot) => {
     const data = snapshot.val();
     if (!data) return;
 
@@ -327,7 +377,6 @@ function listenRoomAsPlayer() {
       return;
     }
 
-    // Update Klasemen di HP Peserta
     renderLeaderboard("player-leaderboard-list", data.players, false);
 
     const myData = data.players?.[state.className];
@@ -344,7 +393,6 @@ function listenRoomAsPlayer() {
     const boxMcq = document.getElementById("player-mode-mcq");
     const boxPuzzle = document.getElementById("player-mode-puzzle");
 
-    // Sembunyikan semua panel game terlebih dahulu agar otomatis menyesuaikan pilihan Admin
     boxBuzzer.classList.add("hidden");
     boxMcq.classList.add("hidden");
     boxPuzzle.classList.add("hidden");
@@ -356,8 +404,8 @@ function listenRoomAsPlayer() {
 
     const q = data.currentQuestion;
     state.currentAyah = q;
+    const renderKey = `${data.mode}_${q.timestamp}`;
 
-    // Tampilkan antarmuka sesuai mode aktif yang dipilih Admin
     if (data.mode === "sambung_ayat") {
       boxBuzzer.classList.remove("hidden");
       const btnBuzzer = document.getElementById("btn-buzzer");
@@ -374,12 +422,12 @@ function listenRoomAsPlayer() {
       }
     } else if (data.mode === "tebak_surah") {
       boxMcq.classList.remove("hidden");
-      if (q.timestamp !== lastQuestionTimestamp) {
-        lastQuestionTimestamp = q.timestamp;
+      if (renderKey !== lastRenderedKey) {
+        lastRenderedKey = renderKey;
         statusMsg.textContent = "Pilih nama surah yang tepat!";
         boxMcq.innerHTML = "";
 
-        q.options.forEach((surahOption) => {
+        (q.options || []).forEach((surahOption) => {
           const btn = document.createElement("button");
           btn.className = "btn btn-primary";
           btn.textContent = surahOption;
@@ -397,12 +445,12 @@ function listenRoomAsPlayer() {
       }
     } else if (data.mode === "susun_ayat") {
       boxPuzzle.classList.remove("hidden");
-      if (q.timestamp !== lastQuestionTimestamp) {
-        lastQuestionTimestamp = q.timestamp;
+      if (renderKey !== lastRenderedKey) {
+        lastRenderedKey = renderKey;
         statusMsg.textContent = "Ketuk potongan kata di bawah secara berurutan!";
         document.getElementById("btn-submit-puzzle").disabled = false;
         state.puzzleSelection = [];
-        renderPuzzleUI(q.shuffledWords);
+        renderPuzzleUI(q.shuffledWords || []);
       }
     }
   });
@@ -425,7 +473,6 @@ function renderLeaderboard(elementId, playersObj, isAdmin) {
       infoSpan.textContent = `#${idx + 1} Kelas ${p.className} — ${p.score} pts`;
       li.appendChild(infoSpan);
 
-      // Tambahkan tombol +50, +100, -50 jika dilihat oleh Admin
       if (isAdmin) {
         const ctrlDiv = document.createElement("div");
         ctrlDiv.className = "score-controls";
@@ -484,7 +531,6 @@ function showWinnerScreen(playersObj) {
   const podiumEl = document.getElementById("podium-container");
   podiumEl.innerHTML = "";
 
-  // Render Top 3 Podium
   players.slice(0, 3).forEach((p, idx) => {
     const rank = idx + 1;
     const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : "🥉";
@@ -500,8 +546,7 @@ function showWinnerScreen(playersObj) {
 
   renderLeaderboard("final-leaderboard-list", playersObj, false);
 
-  if (!confettiStarted) {
-    confettiStarted = true;
+  if (!confettiAnimId) {
     launchConfetti();
   }
 }
@@ -524,7 +569,16 @@ function launchConfetti() {
     angle: Math.random() * 360
   }));
 
+  const startTime = Date.now();
+
   function animate() {
+    if (Date.now() - startTime > 8000) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.classList.add("hidden");
+      confettiAnimId = null;
+      return;
+    }
+
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     pieces.forEach((p) => {
       p.y += p.speedY;
@@ -539,7 +593,7 @@ function launchConfetti() {
       ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
       ctx.restore();
     });
-    requestAnimationFrame(animate);
+    confettiAnimId = requestAnimationFrame(animate);
   }
-  animate();
+  confettiAnimId = requestAnimationFrame(animate);
 }
