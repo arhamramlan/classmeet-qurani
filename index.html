@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <!-- Canvas untuk Animasi Confetti Pemenang -->
+  <!-- Canvas Animasi Confetti Pemenang -->
   <canvas id="confetti-canvas" class="confetti-layer hidden"></canvas>
 
   <header class="topbar">
@@ -22,6 +22,7 @@
     </div>
     <div id="header-controls" class="header-right hidden">
       <span>PIN Room: <strong id="display-pin">------</strong></span>
+      <button id="btn-toggle-projector" class="btn btn-sm btn-outline-light hidden">🖥️ Mode Proyektor</button>
       <button id="btn-logout" class="btn btn-sm btn-outline-light">Keluar</button>
     </div>
   </header>
@@ -105,7 +106,7 @@
     <!-- ========================================== -->
     <section id="view-host" class="hidden">
       <!-- Panel Kontrol Pengaturan Game Real-Time -->
-      <div class="card admin-config-bar">
+      <div id="admin-config-panel" class="card admin-config-bar">
         <div class="config-group">
           <label>Ganti Game:</label>
           <select id="admin-switch-mode">
@@ -156,8 +157,9 @@
             <audio id="murottal-player" controls></audio>
           </div>
 
-          <div class="admin-toolbar">
+          <div id="admin-action-toolbar" class="admin-toolbar">
             <button id="btn-next-question" class="btn btn-primary">▶️ Soal Berikutnya</button>
+            <button id="btn-reveal-answer" class="btn btn-secondary">👁️ Buka Kunci Jawaban</button>
             <button id="btn-reset-buzzer" class="btn btn-warning">🔄 Buka Buzzer</button>
           </div>
 
@@ -171,10 +173,10 @@
           </div>
         </div>
 
-        <!-- Papan Skor Admin (Dengan Tombol +/- Manual) -->
+        <!-- Papan Skor Admin -->
         <aside class="card leaderboard-area">
-          <h3>🏆 Papan Skor & Kontrol Poin</h3>
-          <p class="hint-sm">Gunakan tombol +/- untuk koreksi nilai atau poin bonus adab.</p>
+          <h3>🏆 Papan Skor & Klasemen</h3>
+          <p id="admin-score-hint" class="hint-sm">Gunakan tombol +/- untuk koreksi nilai atau poin bonus adab.</p>
           <ul id="admin-leaderboard-list" class="leaderboard-list"></ul>
         </aside>
       </div>
@@ -224,31 +226,3 @@
           <ul id="player-leaderboard-list" class="leaderboard-list"></ul>
         </aside>
       </div>
-    </section>
-
-    <!-- ========================================== -->
-    <!-- 4. LAYAR PEMENANG & PODIUM (ANIMASI)       -->
-    <!-- ========================================== -->
-    <section id="view-winner" class="hidden card winner-stage">
-      <div class="trophy-icon">🏆</div>
-      <h2>Barakallahu Fiikum!</h2>
-      <p class="subtitle">Hasil Akhir Pertandingan ClassMeet Qur'ani</p>
-
-      <div id="podium-container" class="podium-grid">
-        <!-- Juara 2, Juara 1, Juara 3 di-render otomatis -->
-      </div>
-
-      <div class="full-standings">
-        <h3>Klasemen Lengkap</h3>
-        <ul id="final-leaderboard-list" class="leaderboard-list"></ul>
-      </div>
-
-      <button id="btn-back-lobby" class="btn btn-primary" style="margin-top: 1.5rem;">
-        Kembali ke Halaman Utama
-      </button>
-    </section>
-  </main>
-
-  <script type="module" src="js/app.js"></script>
-</body>
-</html>
