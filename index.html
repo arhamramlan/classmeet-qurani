@@ -4,104 +4,164 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ClassMeet Qur'ani — SMP Qur'an Al Wahdah</title>
-  
-  <!-- Google Fonts: Amiri Quran untuk Rasm Utsmani & Plus Jakarta Sans untuk UI -->
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-  
+
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
+  <!-- Canvas untuk Animasi Confetti Pemenang -->
+  <canvas id="confetti-canvas" class="confetti-layer hidden"></canvas>
+
   <header class="topbar">
     <div class="brand">
       <span class="badge">SMP Qur'an Al Wahdah</span>
       <h1>ClassMeet Qur'ani</h1>
     </div>
-    <div id="room-info-header" class="hidden">
-      PIN Room: <strong id="display-pin">------</strong>
+    <div id="header-controls" class="header-right hidden">
+      <span>PIN Room: <strong id="display-pin">------</strong></span>
+      <button id="btn-logout" class="btn btn-sm btn-outline-light">Keluar</button>
     </div>
   </header>
 
   <main class="container">
-    <!-- 1. LOBBY / PILIH PERAN -->
-    <section id="view-lobby" class="card">
-      <h2>Selamat Datang di Arena Musabaqah</h2>
-      <p class="subtitle">Pilih peran Anda untuk memulai atau bergabung ke pertandingan.</p>
-
-      <div class="grid-2">
-        <!-- Buat Room (Panitia / Proyektor) -->
-        <div class="panel">
-          <h3>🖥️ Panitia / Layar Proyektor</h3>
-          <label for="select-juz">Pilih Rentang Juz Soal:</label>
-          <select id="select-juz">
-            <option value="30">Juz 30 (An-Naba' - An-Nas)</option>
-            <option value="29">Juz 29 (Al-Mulk - Al-Mursalat)</option>
-            <option value="28">Juz 28 (Al-Mujadilah - At-Tahrim)</option>
-            <option value="1">Juz 1 (Al-Fatihah - Al-Baqarah)</option>
-          </select>
-
-          <label for="select-mode">Pilih Mode Permainan:</label>
-          <select id="select-mode">
-            <option value="sambung_ayat">1. Sambung Ayat (Buzzer Lisan)</option>
-            <option value="tebak_surah">2. Tebak Nama Surah (Pilihan Ganda)</option>
-            <option value="susun_ayat">3. Susun Potongan Ayat (Puzzle RTL)</option>
-          </select>
-
-          <button id="btn-create-room" class="btn btn-primary">Buat Room Pertandingan</button>
-        </div>
-
-        <!-- Gabung Room (Perwakilan Kelas) -->
-        <div class="panel">
-          <h3>📱 Perwakilan Kelas (Pemain)</h3>
-          <label for="input-pin">Masukkan 6 Digit PIN Room:</label>
-          <input type="text" id="input-pin" maxlength="6" placeholder="Contoh: 482910" />
-
-          <label for="select-class">Pilih Kelas:</label>
-          <select id="select-class">
-            <option value="7A">Kelas 7A</option>
-            <option value="7B">Kelas 7B</option>
-            <option value="8A">Kelas 8A</option>
-            <option value="8B">Kelas 8B</option>
-            <option value="9A">Kelas 9A</option>
-            <option value="9B">Kelas 9B</option>
-          </select>
-
-          <button id="btn-join-room" class="btn btn-secondary">Gabung ke Arena</button>
-        </div>
+    <!-- ========================================== -->
+    <!-- 1. HALAMAN LOGIN (ADMIN & PESERTA)         -->
+    <!-- ========================================== -->
+    <section id="view-login" class="card">
+      <div class="login-tabs">
+        <button id="tab-player" class="tab-btn active">📱 Login Peserta (Kelas)</button>
+        <button id="tab-admin" class="tab-btn">🔐 Login Panitia (Admin)</button>
       </div>
+
+      <!-- Form Login Peserta -->
+      <form id="form-login-player" class="login-form">
+        <h2>Masuk Arena Pertandingan</h2>
+        <p class="subtitle">Masukkan 6 digit PIN Room dari panitia dan pilih kelas Anda.</p>
+
+        <label for="input-pin">PIN Room (6 Digit):</label>
+        <input type="text" id="input-pin" maxlength="6" placeholder="Contoh: 482910" required />
+
+        <label for="select-class">Identitas Kelas:</label>
+        <select id="select-class" required>
+          <option value="7A">Kelas 7A</option>
+          <option value="7B">Kelas 7B</option>
+          <option value="7C">Kelas 7C</option>
+          <option value="8A">Kelas 8A</option>
+          <option value="8B">Kelas 8B</option>
+          <option value="8C">Kelas 8C</option>
+          <option value="9A">Kelas 9A</option>
+          <option value="9B">Kelas 9B</option>
+          <option value="9C">Kelas 9C</option>
+        </select>
+
+        <button type="submit" class="btn btn-secondary">Gabung ke Arena</button>
+      </form>
+
+      <!-- Form Login Admin -->
+      <form id="form-login-admin" class="login-form hidden">
+        <h2>Login Panitia / Juri</h2>
+        <p class="subtitle">Masukkan PIN Rahasia Panitia untuk membuka ruang lomba.</p>
+
+        <label for="input-admin-pass">PIN Rahasia Panitia:</label>
+        <input type="password" id="input-admin-pass" placeholder="Default: ADMIN2026" required />
+
+        <div class="grid-3">
+          <div>
+            <label for="init-juz">Juz Awal:</label>
+            <select id="init-juz">
+              <option value="30">Juz 30</option>
+              <option value="29">Juz 29</option>
+              <option value="28">Juz 28</option>
+              <option value="1">Juz 1</option>
+            </select>
+          </div>
+          <div>
+            <label for="init-mode">Game Awal:</label>
+            <select id="init-mode">
+              <option value="sambung_ayat">Sambung Ayat</option>
+              <option value="tebak_surah">Tebak Surah</option>
+              <option value="susun_ayat">Susun Ayat</option>
+            </select>
+          </div>
+          <div>
+            <label for="init-max-rounds">Batas Ronde:</label>
+            <select id="init-max-rounds">
+              <option value="5">5 Soal</option>
+              <option value="10" selected>10 Soal</option>
+              <option value="15">15 Soal</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" id="btn-create-room" class="btn btn-primary">Buat Room & Masuk Dashboard</button>
+      </form>
     </section>
 
-    <!-- 2. DASHBOARD ADMIN & PROYEKTOR -->
+    <!-- ========================================== -->
+    <!-- 2. DASHBOARD ADMIN & LAYAR PROYEKTOR       -->
+    <!-- ========================================== -->
     <section id="view-host" class="hidden">
+      <!-- Panel Kontrol Pengaturan Game Real-Time -->
+      <div class="card admin-config-bar">
+        <div class="config-group">
+          <label>Ganti Game:</label>
+          <select id="admin-switch-mode">
+            <option value="sambung_ayat">1. Sambung Ayat (Buzzer)</option>
+            <option value="tebak_surah">2. Tebak Surah (Pilihan Ganda)</option>
+            <option value="susun_ayat">3. Susun Ayat (Puzzle RTL)</option>
+          </select>
+        </div>
+
+        <div class="config-group">
+          <label>Ganti Juz:</label>
+          <select id="admin-switch-juz">
+            <option value="30">Juz 30</option>
+            <option value="29">Juz 29</option>
+            <option value="28">Juz 28</option>
+            <option value="1">Juz 1</option>
+          </select>
+        </div>
+
+        <div class="config-group">
+          <label>Batas Ronde:</label>
+          <select id="admin-switch-rounds">
+            <option value="5">5 Soal</option>
+            <option value="10">10 Soal</option>
+            <option value="15">15 Soal</option>
+          </select>
+        </div>
+
+        <button id="btn-end-game" class="btn btn-danger">🏁 Akhiri Game</button>
+      </div>
+
       <div class="host-layout">
-        <!-- Area Soal Utama (Proyektor) -->
+        <!-- Area Soal Proyektor -->
         <div class="card stage-area">
           <div class="stage-meta">
-            <span id="host-mode-badge" class="badge">Mode: Sambung Ayat</span>
-            <span id="host-juz-badge" class="badge badge-outline">Juz 30</span>
+            <span id="host-mode-badge" class="badge">SAMBUNG AYAT</span>
+            <span id="host-round-badge" class="badge badge-outline">Ronde: 0 / 10</span>
           </div>
 
-          <!-- Tampilan Ayat Arab Utsmani -->
           <div id="ayah-display-box" class="ayah-box">
             <p id="host-ayah-text" class="arabic-text" dir="rtl" lang="ar">
-              Klik "Soal Berikutnya" untuk memuat ayat...
+              Klik "Soal Berikutnya" untuk memulai...
             </p>
             <p id="host-ayah-meta" class="ayah-meta"></p>
           </div>
 
-          <!-- Pemutar Audio Murottal ar.alafasy -->
           <div class="audio-controls">
             <audio id="murottal-player" controls></audio>
           </div>
 
-          <!-- Panel Kontrol Panitia -->
           <div class="admin-toolbar">
             <button id="btn-next-question" class="btn btn-primary">▶️ Soal Berikutnya</button>
             <button id="btn-reset-buzzer" class="btn btn-warning">🔄 Buka Buzzer</button>
           </div>
 
-          <!-- Validasi Buzzer Tercepat (Khusus Mode Sambung Ayat) -->
+          <!-- Notifikasi Penekan Buzzer -->
           <div id="buzzer-winner-box" class="buzzer-alert hidden">
             <h4>🔔 Penekan Buzzer Tercepat: <span id="winner-class-name">-</span></h4>
             <div class="btn-group">
@@ -111,44 +171,81 @@
           </div>
         </div>
 
-        <!-- Live Leaderboard -->
+        <!-- Papan Skor Admin (Dengan Tombol +/- Manual) -->
         <aside class="card leaderboard-area">
-          <h3>🏆 Klasemen Live</h3>
-          <ul id="leaderboard-list" class="leaderboard-list">
-            <!-- Diisi otomatis via Firebase -->
-          </ul>
+          <h3>🏆 Papan Skor & Kontrol Poin</h3>
+          <p class="hint-sm">Gunakan tombol +/- untuk koreksi nilai atau poin bonus adab.</p>
+          <ul id="admin-leaderboard-list" class="leaderboard-list"></ul>
         </aside>
       </div>
     </section>
 
-    <!-- 3. TAMPILAN HP PEMAIN -->
-    <section id="view-player" class="hidden card player-stage">
-      <div class="player-header">
-        <span class="badge" id="player-class-badge">Kelas --</span>
-        <span>Skor: <strong id="player-score">0</strong></span>
+    <!-- ========================================== -->
+    <!-- 3. DASHBOARD PESERTA (HP PERWAKILAN KELAS) -->
+    <!-- ========================================== -->
+    <section id="view-player" class="hidden">
+      <div class="player-layout">
+        <!-- Area Bermain Utama -->
+        <div class="card player-stage">
+          <div class="player-header">
+            <div>
+              <span class="badge" id="player-class-badge">Kelas --</span>
+              <span class="badge badge-outline" id="player-mode-badge">Mode: -</span>
+            </div>
+            <div class="score-pill">Skor: <strong id="player-score">0</strong></div>
+          </div>
+
+          <div id="player-round-info" class="round-pill">Menunggu ronde dimulai</div>
+
+          <div id="player-status-msg" class="status-banner">
+            Menunggu panitia memulai soal...
+          </div>
+
+          <!-- Mode 1: Buzzer -->
+          <div id="player-mode-buzzer" class="hidden">
+            <button id="btn-buzzer" class="buzzer-btn">TEKAN BUZZER!</button>
+          </div>
+
+          <!-- Mode 2: Pilihan Ganda Tebak Surah -->
+          <div id="player-mode-mcq" class="hidden mcq-grid"></div>
+
+          <!-- Mode 3: Susun Potongan Ayat -->
+          <div id="player-mode-puzzle" class="hidden">
+            <p class="hint">Susun potongan ayat dari <strong>kanan ke kiri</strong>:</p>
+            <div id="puzzle-answer-box" class="puzzle-slots" dir="rtl" lang="ar"></div>
+            <div id="puzzle-choices-box" class="puzzle-pool" dir="rtl" lang="ar"></div>
+            <button id="btn-submit-puzzle" class="btn btn-primary w-full">Kirim Susunan Ayat</button>
+          </div>
+        </div>
+
+        <!-- Papan Skor Live di HP Peserta -->
+        <aside class="card leaderboard-area">
+          <h3>🏆 Klasemen Sementara</h3>
+          <ul id="player-leaderboard-list" class="leaderboard-list"></ul>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 4. LAYAR PEMENANG & PODIUM (ANIMASI)       -->
+    <!-- ========================================== -->
+    <section id="view-winner" class="hidden card winner-stage">
+      <div class="trophy-icon">🏆</div>
+      <h2>Barakallahu Fiikum!</h2>
+      <p class="subtitle">Hasil Akhir Pertandingan ClassMeet Qur'ani</p>
+
+      <div id="podium-container" class="podium-grid">
+        <!-- Juara 2, Juara 1, Juara 3 di-render otomatis -->
       </div>
 
-      <div id="player-status-msg" class="status-banner">
-        Menunggu panitia memulai soal...
+      <div class="full-standings">
+        <h3>Klasemen Lengkap</h3>
+        <ul id="final-leaderboard-list" class="leaderboard-list"></ul>
       </div>
 
-      <!-- Kontrol Mode 1: Tombol Buzzer Raksasa -->
-      <div id="player-mode-buzzer" class="hidden">
-        <button id="btn-buzzer" class="buzzer-btn">TEKAN BUZZER!</button>
-      </div>
-
-      <!-- Kontrol Mode 2: Pilihan Ganda Tebak Surah -->
-      <div id="player-mode-mcq" class="hidden mcq-grid">
-        <!-- 4 Tombol opsi surah di-render via JS -->
-      </div>
-
-      <!-- Kontrol Mode 3: Susun Potongan Ayat -->
-      <div id="player-mode-puzzle" class="hidden">
-        <p class="hint">Susun potongan ayat dari <strong>kanan ke kiri</strong>:</p>
-        <div id="puzzle-answer-box" class="puzzle-slots" dir="rtl" lang="ar"></div>
-        <div id="puzzle-choices-box" class="puzzle-pool" dir="rtl" lang="ar"></div>
-        <button id="btn-submit-puzzle" class="btn btn-primary">Kirim Susunan Ayat</button>
-      </div>
+      <button id="btn-back-lobby" class="btn btn-primary" style="margin-top: 1.5rem;">
+        Kembali ke Halaman Utama
+      </button>
     </section>
   </main>
 
