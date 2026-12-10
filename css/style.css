@@ -1,0 +1,279 @@
+:root {
+  --primary: #0f766e;      /* Hijau Zamrud Islami */
+  --primary-dark: #115e59;
+  --secondary: #d97706;    /* Emas Hangat */
+  --bg: #f0fdf4;
+  --surface: #ffffff;
+  --text: #1e293b;
+  --muted: #64748b;
+  --danger: #dc2626;
+  --success: #16a34a;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.topbar {
+  background: var(--primary-dark);
+  color: #fff;
+  padding: 1rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.brand h1 {
+  font-size: 1.35rem;
+  margin-top: 0.2rem;
+}
+
+.badge {
+  background: var(--secondary);
+  color: #fff;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.badge-outline {
+  background: transparent;
+  border: 1.5px solid var(--primary);
+  color: var(--primary);
+}
+
+.container {
+  max-width: 1100px;
+  margin: 1.5rem auto;
+  padding: 0 1rem;
+}
+
+.card {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 10px 25px rgba(15, 118, 110, 0.08);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+}
+
+.panel {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+input, select {
+  padding: 0.7rem;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.btn {
+  padding: 0.8rem 1.2rem;
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: transform 0.1s, opacity 0.2s;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-secondary { background: var(--secondary); color: #fff; }
+.btn-success { background: var(--success); color: #fff; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-warning { background: #eab308; color: #1e293b; }
+
+/* Layout Proyektor & Admin */
+.host-layout {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 1.5rem;
+}
+
+@media (max-width: 768px) {
+  .host-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ayah-box {
+  background: #f8fafc;
+  border: 2px dashed #99f6e4;
+  border-radius: 14px;
+  padding: 2rem 1.5rem;
+  margin: 1.25rem 0;
+  text-align: center;
+}
+
+/* Tipografi Rasm Utsmani */
+.arabic-text {
+  font-family: 'Amiri Quran', serif;
+  font-size: 2.35rem;
+  line-height: 2.35;
+  color: #0f172a;
+  word-spacing: 6px;
+}
+
+.ayah-meta {
+  margin-top: 0.75rem;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.audio-controls {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+
+.admin-toolbar {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.buzzer-alert {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  background: #fef3c7;
+  border-left: 5px solid var(--secondary);
+  border-radius: 8px;
+}
+
+.btn-group {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+/* Leaderboard */
+.leaderboard-list {
+  list-style: none;
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.leaderboard-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+  background: #f1f5f9;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+/* Tampilan HP Pemain */
+.player-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.status-banner {
+  background: #e0f2fe;
+  color: #0369a1;
+  padding: 0.85rem;
+  border-radius: 10px;
+  text-align: center;
+  font-weight: 600;
+  margin-bottom: 1.25rem;
+}
+
+.buzzer-btn {
+  width: 100%;
+  height: 200px;
+  border-radius: 20px;
+  border: none;
+  background: radial-gradient(circle, #ef4444, #b91c1c);
+  color: #fff;
+  font-size: 1.75rem;
+  font-weight: 800;
+  box-shadow: 0 10px 0 #7f1d1d;
+  cursor: pointer;
+}
+
+.buzzer-btn:active {
+  transform: translateY(6px);
+  box-shadow: 0 4px 0 #7f1d1d;
+}
+
+.buzzer-btn:disabled {
+  background: #94a3b8;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* Pilihan Ganda & Puzzle */
+.mcq-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.puzzle-slots, .puzzle-pool {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-height: 70px;
+  padding: 0.75rem;
+  border-radius: 10px;
+  margin-bottom: 1rem;
+}
+
+.puzzle-slots {
+  background: #f0fdf4;
+  border: 2px solid var(--primary);
+}
+
+.puzzle-pool {
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+}
+
+.word-chip {
+  font-family: 'Amiri Quran', serif;
+  font-size: 1.5rem;
+  padding: 0.35rem 0.85rem;
+  background: #fff;
+  border: 1.5px solid var(--primary);
+  border-radius: 8px;
+  cursor: pointer;
+}
