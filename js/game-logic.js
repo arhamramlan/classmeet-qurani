@@ -11,9 +11,10 @@ export async function createRoomInDB(pin, juz, mode, maxRounds) {
     mode: mode,
     maxRounds: Number(maxRounds),
     currentRound: 0,
-    status: "waiting", // 'waiting' | 'playing' | 'finished'
+    status: "waiting", // 'waiting' | 'playing' | 'revealed' | 'finished'
     currentQuestion: null,
     buzzerWinner: null,
+    answeredBy: {},
     players: {},
     createdAt: serverTimestamp()
   });
@@ -51,6 +52,7 @@ export async function publishQuestionToDB(pin, ayahObj, allSurahsInJuz, mode, ne
     status: "playing",
     currentRound: nextRoundNumber,
     buzzerWinner: null,
+    answeredBy: {}, // Reset daftar kelas yang sudah menjawab untuk soal baru
     currentQuestion: {
       ...ayahObj,
       options,
@@ -68,6 +70,25 @@ export async function pressBuzzer(pin, className) {
     }
     return;
   });
+}
+
+/**
+ * Mencatat jawaban peserta (Pilihan Ganda / Puzzle) secara atomik agar tidak bisa menjawab 2x
+ */
+export async function submitPlayerAnswer(pin, className, isCorrect, points = 100) {
+  const answeredRef = ref(db, `rooms/${pin}/answeredBy/${className}`);
+  const snap = await get(answeredRef);
+  if (snap.exists()) return false; // Sudah pernah menjawab soal ini
+
+  await set(answeredRef, {
+    isCorrect,
+    answeredAt: serverTimestamp()
+  });
+
+  if (isCorrect) {
+    await updateClassScore(pin, className, points);
+  }
+  return true;
 }
 
 export async function updateClassScore(pin, className, deltaPoints) {
