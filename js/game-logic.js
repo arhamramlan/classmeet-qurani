@@ -4,15 +4,35 @@ export function generatePin() {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
 
-/**
- * Mengubah nama kelompok menjadi ID aman untuk key Firebase (misal: "Al-Fatih 8A" -> "al_fatih_8a")
- */
 export function sanitizeTeamId(teamName) {
   return teamName
     .trim()
     .toLowerCase()
     .replace(/[.#$\[\]\/]/g, "")
     .replace(/\s+/g, "_");
+}
+
+/**
+ * Menormalkan penulisan nama surah agar variasi seperti:
+ * "Al-Ikhlas", "Al Ikhlas", "ikhlas", "An-Naas", "An Nas", "QS. Al-Falaq"
+ * tetap terdeteksi benar secara akurat.
+ */
+export function normalizeSurahName(str) {
+  return (str || "")
+    .toLowerCase()
+    .replace(/^q\.?s\.?\s*/i, "")
+    .replace(/^surah\s+/i, "")
+    .replace(/^surat\s+/i, "")
+    .replace(/[^a-z]/g, "")
+    .replace(/^(al|an|as|ash|at|ath|ad|adh|ar|az)/, "")
+    .replace(/(.)\1+/g, "$1");
+}
+
+export function isSurahGuessCorrect(userGuess, actualSurahName) {
+  const normGuess = normalizeSurahName(userGuess);
+  const normActual = normalizeSurahName(actualSurahName);
+  if (!normGuess || normGuess.length < 2) return false;
+  return normGuess === normActual;
 }
 
 export async function createRoomInDB(pin, juz, mode, maxRounds) {
@@ -48,16 +68,9 @@ export async function joinRoomInDB(pin, teamName) {
 }
 
 export async function publishQuestionToDB(pin, ayahObj, allSurahsInJuz, mode, nextRoundNumber) {
-  let options = [];
   let shuffledWords = [];
 
-  if (mode === "tebak_surah") {
-    const wrongSurahs = allSurahsInJuz
-      .filter((s) => s !== ayahObj.surahName)
-      .sort(() => 0.5 - Math.random())
-      .slice(0, 3);
-    options = [ayahObj.surahName, ...wrongSurahs].sort(() => 0.5 - Math.random());
-  } else if (mode === "susun_ayat") {
+  if (mode === "susun_ayat") {
     const words = ayahObj.text.trim().split(/\s+/);
     shuffledWords = [...words].sort(() => 0.5 - Math.random());
   }
@@ -69,7 +82,6 @@ export async function publishQuestionToDB(pin, ayahObj, allSurahsInJuz, mode, ne
     answeredBy: {},
     currentQuestion: {
       ...ayahObj,
-      options,
       shuffledWords,
       timestamp: Date.now()
     }
@@ -86,13 +98,14 @@ export async function pressBuzzer(pin, teamName) {
   });
 }
 
-export async function submitPlayerAnswer(pin, teamId, isCorrect, points = 100) {
+export async function submitPlayerAnswer(pin, teamId, isCorrect, points = 100, answerText = "") {
   const answeredRef = ref(db, `rooms/${pin}/answeredBy/${teamId}`);
   const snap = await get(answeredRef);
   if (snap.exists()) return false;
 
   await set(answeredRef, {
     isCorrect,
+    answerText: answerText.trim(),
     answeredAt: serverTimestamp()
   });
 
