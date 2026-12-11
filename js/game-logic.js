@@ -13,19 +13,28 @@ export function sanitizeTeamId(teamName) {
 }
 
 /**
- * Menormalkan penulisan nama surah agar variasi seperti:
- * "Al-Ikhlas", "Al Ikhlas", "ikhlas", "An-Naas", "An Nas", "QS. Al-Falaq"
- * tetap terdeteksi benar secara akurat.
+ * Normalisasi nama surah yang toleran terhadap variasi ejaan Latin Indonesia
+ * (misal: Al-Qari'ah / Al Qoriah, Al-Ma'un / Al Maun, An-Naba' / An Naba, Al-Ikhlas / Ikhlas)
  */
 export function normalizeSurahName(str) {
   return (str || "")
     .toLowerCase()
+    .replace(/['’`\-]/g, "")
     .replace(/^q\.?s\.?\s*/i, "")
     .replace(/^surah\s+/i, "")
     .replace(/^surat\s+/i, "")
-    .replace(/[^a-z]/g, "")
-    .replace(/^(al|an|as|ash|at|ath|ad|adh|ar|az)/, "")
-    .replace(/(.)\1+/g, "$1");
+    .trim()
+    .replace(/^(al|an|as|ash|at|ath|ad|adh|ar|az)\s*/i, "")
+    .replace(/aa/g, "a")
+    .replace(/ii/g, "i")
+    .replace(/uu/g, "u")
+    .replace(/oo/g, "u")
+    .replace(/o/g, "a")
+    .replace(/sh/g, "s")
+    .replace(/ts/g, "s")
+    .replace(/dz/g, "z")
+    .replace(/kh/g, "h")
+    .replace(/[^a-z]/g, "");
 }
 
 export function isSurahGuessCorrect(userGuess, actualSurahName) {
