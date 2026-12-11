@@ -909,7 +909,7 @@ function launchConfetti() {
   canvas.width = window.innerWidth;
   canvas.height = window.innerHeight;
 
-  const colors = ["#0B1E3D", "#E2B463", "#15803D", "#C69542", "#153263"];
+  const colors = ["#16AAB7", "#218B47", "#FAED32", "#FBB040", "#108691"];
   const pieces = Array.from({ length: 130 }, () => ({
     x: Math.random() * canvas.width,
     y: Math.random() * canvas.height - canvas.height,
