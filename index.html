@@ -72,14 +72,12 @@
     <!-- ========================================== -->
     <section id="view-login" class="wizard-wrapper">
       <div class="wizard-card">
-        <!-- Sisi Kiri: Langkah Interaktif -->
         <div class="wizard-left">
           <div class="wizard-brand">
             <span class="brand-dot"></span>
             <span>ClassMeet Qur’ani</span>
           </div>
 
-          <!-- Progress Step Bars (Gaya Referensi Messimo) -->
           <div class="step-bars">
             <span id="bar-step-1" class="step-bar active"></span>
             <span id="bar-step-2" class="step-bar"></span>
@@ -87,7 +85,7 @@
           </div>
           <p id="wizard-step-label" class="step-counter">Langkah 1 dari 3</p>
 
-          <!-- LANGKAH 1: PILIH PERAN (KARTU VISUAL) -->
+          <!-- LANGKAH 1: PILIH PERAN -->
           <div id="wizard-step-1" class="wizard-pane">
             <h2 class="wizard-question">Siapa yang bergabung hari ini?</h2>
             <p class="muted-text" style="margin-bottom: 1.25rem;">Ketuk salah satu kartu di bawah untuk melanjutkan.</p>
@@ -130,10 +128,10 @@
             </div>
           </div>
 
-          <!-- LANGKAH 2B: PILIH AKSI ADMIN (BUAT BARU / LANJUTKAN ROOM LAMA) -->
+          <!-- LANGKAH 2B: PILIH SESI ADMIN -->
           <div id="wizard-step-2-admin" class="wizard-pane hidden">
             <h2 class="wizard-question">Pilih sesi ruang panitia</h2>
-            <p class="muted-text" style="margin-bottom: 1.25rem;">Anda dapat membuat room baru atau masuk kembali ke room sebelumnya.</p>
+            <p class="muted-text" style="margin-bottom: 1.25rem;">Buat room baru atau masuk kembali ke room sebelumnya.</p>
 
             <div class="choice-cards-grid" style="margin-bottom: 1.15rem;">
               <div class="choice-card selected" data-admin-action="new">
@@ -151,39 +149,9 @@
               </div>
             </div>
 
-            <!-- Pengaturan Room Baru -->
-            <div id="admin-new-options" class="grid-3">
-              <div class="form-group">
-                <label for="init-juz">Juz Awal</label>
-                <select id="init-juz">
-                  <option value="30">Juz 30</option>
-                  <option value="29">Juz 29</option>
-                  <option value="28">Juz 28</option>
-                  <option value="1">Juz 1</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="init-mode">Mode Game</label>
-                <select id="init-mode">
-                  <option value="sambung_ayat">Sambung Ayat</option>
-                  <option value="tebak_surah">Tebak Surah</option>
-                  <option value="susun_ayat">Susun Ayat</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="init-max-rounds">Batas Ronde</label>
-                <select id="init-max-rounds">
-                  <option value="5">5 Soal</option>
-                  <option value="10" selected>10 Soal</option>
-                  <option value="15">15 Soal</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Input PIN Room Lama (Muncul jika pilih Lanjutkan Room) -->
             <div id="admin-resume-options" class="form-group hidden">
               <label for="input-resume-pin">Masukkan 6 Digit PIN Room Sebelumnya</label>
-              <input type="text" id="input-resume-pin" maxlength="6" placeholder="Contoh: 659410" />
+              <input type="text" id="input-resume-pin" maxlength="6" inputmode="numeric" placeholder="Contoh: 659410" />
             </div>
 
             <div class="wizard-nav">
@@ -225,7 +193,6 @@
           </div>
         </div>
 
-        <!-- Sisi Kanan: Panel Ilustrasi Visual (Tampil di Desktop/Tablet) -->
         <div class="wizard-right">
           <div class="illustration-box">
             <div class="big-mushaf-icon">📖</div>
@@ -245,7 +212,7 @@
           <label>Mode Permainan</label>
           <select id="admin-switch-mode">
             <option value="sambung_ayat">1. Sambung Ayat (Buzzer)</option>
-            <option value="tebak_surah">2. Tebak Surah (Pilihan Ganda)</option>
+            <option value="tebak_surah">2. Tebak Surah (Ketik Jawaban)</option>
             <option value="susun_ayat">3. Susun Ayat (Puzzle RTL)</option>
           </select>
         </div>
@@ -260,15 +227,6 @@
           </select>
         </div>
 
-        <div class="config-item">
-          <label>Batas Ronde</label>
-          <select id="admin-switch-rounds">
-            <option value="5">5 Soal</option>
-            <option value="10">10 Soal</option>
-            <option value="15">15 Soal</option>
-          </select>
-        </div>
-
         <button id="btn-end-game" class="btn-danger-pill">🏁 Akhiri Game</button>
       </div>
 
@@ -278,12 +236,9 @@
             <div class="progress-top">
               <div>
                 <span class="label-xs">Progres Pertandingan</span>
-                <div id="host-round-text" class="progress-stat"><strong>0/10</strong> ronde selesai</div>
+                <div id="host-round-text" class="progress-stat"><strong>Ronde 0</strong> berjalan</div>
               </div>
               <span id="host-mode-badge" class="gold-chip">SAMBUNG AYAT</span>
-            </div>
-            <div class="progress-track">
-              <div id="host-progress-fill" class="progress-fill" style="width: 0%;"></div>
             </div>
           </div>
 
@@ -293,7 +248,7 @@
               <span id="host-juz-label">Juz 30</span>
             </div>
             <p id="host-ayah-text" class="arabic-text-white" dir="rtl" lang="ar">
-              Klik "Soal Berikutnya" untuk menampilkan ayat...
+              Pilih mode & Juz di atas, lalu klik "Soal Berikutnya"...
             </p>
             <p id="host-ayah-meta" class="verse-meta-gold"></p>
 
@@ -308,6 +263,7 @@
             <button id="btn-reset-buzzer" class="btn-gold-outline">🔄 Buka Buzzer</button>
           </div>
 
+          <!-- Kotak Pemenang Buzzer (Mode Sambung Ayat) -->
           <div id="buzzer-winner-box" class="buzzer-card hidden">
             <div class="buzzer-info">
               <span class="buzzer-tag">🔔 BUZZER TERCEPAT</span>
@@ -317,6 +273,15 @@
               <button id="btn-score-correct" class="btn-success-pill">✅ Benar (+100)</button>
               <button id="btn-score-wrong" class="btn-danger-pill">❌ Salah (-50)</button>
             </div>
+          </div>
+
+          <!-- Kotak Status & Rekapan Jawaban Tebak Surah (Otomatis Muncul Setelah Semua Tim Menjawab) -->
+          <div id="host-submissions-card" class="card-cream hidden">
+            <div class="section-header-row">
+              <h3>📝 Jawaban Tebak Surah Tim</h3>
+              <span id="host-submission-count" class="gold-chip">0/0 Tim Menjawab</span>
+            </div>
+            <ul id="host-submissions-list" class="sabeel-list"></ul>
           </div>
         </div>
 
@@ -339,13 +304,10 @@
           <div class="card-cream progress-card">
             <div class="progress-top">
               <div>
-                <span id="player-round-info" class="label-xs">Ronde 0/10 • Juz 30</span>
+                <span id="player-round-info" class="label-xs">Ronde 0 • Juz 30</span>
                 <div class="progress-stat"><strong id="player-score">0</strong> Poin Terkumpul</div>
               </div>
               <div class="star-circle">★</div>
-            </div>
-            <div class="progress-track">
-              <div id="player-progress-fill" class="progress-fill" style="width: 0%;"></div>
             </div>
           </div>
 
@@ -353,6 +315,7 @@
             Menunggu panitia memulai soal...
           </div>
 
+          <!-- Mode 1: Sambung Ayat -->
           <div id="player-mode-buzzer" class="hidden">
             <button id="btn-buzzer" class="sabeel-buzzer-btn">
               <span class="buzzer-icon">🔔</span>
@@ -360,8 +323,21 @@
             </button>
           </div>
 
-          <div id="player-mode-mcq" class="hidden mcq-stack"></div>
+          <!-- Mode 2: Tebak Surah (Ketik Langsung di Perangkat) -->
+          <div id="player-mode-surah-input" class="card-cream hidden">
+            <div class="form-group">
+              <label for="input-surah-guess">Tulis Nama Surah (Latin):</label>
+              <input
+                type="text"
+                id="input-surah-guess"
+                placeholder="Contoh: Al-Ikhlas / An-Naba / Al-Mulk"
+                autocomplete="off"
+              />
+            </div>
+            <button id="btn-submit-surah" class="btn-navy-full">Kirim Jawaban Surah ✉️</button>
+          </div>
 
+          <!-- Mode 3: Susun Ayat -->
           <div id="player-mode-puzzle" class="card-cream hidden">
             <p class="label-xs" style="margin-bottom: 0.5rem;">Susun potongan ayat dari kanan ke kiri:</p>
             <div id="puzzle-answer-box" class="puzzle-slots" dir="rtl" lang="ar"></div>
